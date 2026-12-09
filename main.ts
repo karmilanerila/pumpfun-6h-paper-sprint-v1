@@ -22,7 +22,8 @@ const MAX_WAIT_SLOTS = 1400; // only enter within ~5 min of creation
 const TAKE_PROFIT_BPS = 2500n; // +25% vs entry fill price
 const STOP_LOSS_BPS = 1000n; // -10% vs entry fill price
 const TIMEOUT_SLOTS = 2800; // ~10 min, then exit at market
-const MAX_SLIPPAGE_BPS = 500; // 5%
+const MAX_SLIPPAGE_BPS = 500; // 5% on entries: a buy that ran away is skipped
+const SELL_SLIPPAGE_BPS = 2000; // 20% on exits: a stop must execute, not bleed
 const BPS = 10_000n;
 
 interface CoinState {
@@ -89,8 +90,10 @@ function applyFills(state: BotState, batch: Batch): void {
         });
         if (coin !== undefined) coin.entered = true;
       } else if (coin !== undefined) {
-        // Failed / rejected buy: allow a retry while the entry window lasts.
-        coin.entered = false;
+        // Failed / rejected buy: do NOT chase. The price already ran away
+        // from the decision point; re-entering next batch means buying the
+        // top. The coin had its chance; hundreds of others will come.
+        coin.entered = true;
       }
       // failed / rejected: coin stays a candidate, buyPending cleared above.
     } else {
@@ -164,7 +167,7 @@ async function onBatch(state: BotState, batch: Batch) {
         side: "sell",
         mint: pos.mint,
         token_amount: holding.token_amount,
-        max_slippage_bps: MAX_SLIPPAGE_BPS,
+        max_slippage_bps: SELL_SLIPPAGE_BPS,
       });
       pos.sellPending = true;
     }
@@ -192,7 +195,7 @@ async function onBatch(state: BotState, batch: Batch) {
       max_slippage_bps: MAX_SLIPPAGE_BPS,
     });
     coin.buyPending = true;
-    coin.entered = true; // one entry attempt per coin; a failed fill clears buyPending for retry
+    coin.entered = true; // one entry attempt per coin; a rejected fill is not chased
   }
 
   return orders;
