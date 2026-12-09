@@ -1,8 +1,11 @@
 // Pump.fun 6H Paper Sprint — hot-coin momentum sniper, V1.
 // Strategy, from first principles on the dev dataset (1222 coins, 24h):
-// most new coins spike hard in their first minutes and then retrace to ~flat,
-// so we buy ONLY coins that already show real early heat (price >= +60% from
-// creation within ~5 min, >= 5 buy trades), then exit fast: take profit +25%,
+// most new coins spike hard in their first minutes and then retrace to ~flat.
+// The edge is in buying EARLY (near the creation price) and selling into the
+// spike — buying after the runup is already late: the fill lands 2 slots
+// after the decision, on the spike's top, and the exit lands on the retrace.
+// So we enter on the first sign of real buying (price +10% from creation,
+// >= 2 buy trades, within ~5 min), then exit fast: take profit +25%,
 // stop loss -10%, or a time exit after ~10 min. One entry per coin, tiny size
 // (0.2 SOL), max 5 open positions, so a single bad coin cannot hurt the book.
 // Fees are ~1.25% per side + 105k lamports per tx, so the round trip needs
@@ -16,8 +19,8 @@ import type { Batch, BotState } from "./vendor/makefun-bot.ts";
 // --- Tunables (chosen from the dev-window offline study, middle values) ---
 const BUY_SIZE_LAMPORTS = 200_000_000n; // 0.2 SOL per coin
 const MIN_BUY_LAMPORTS = 10_000_000n; // 0.01 SOL: round-trip guardrail floor
-const RUNUP_BPS = 6000n; // +60% from creation price = "hot"
-const MIN_BUYS = 5; // at least 5 buy trades since creation
+const RUNUP_BPS = 1000n; // +10% from creation price: enter EARLY, before the spike peaks
+const MIN_BUYS = 2; // at least 2 buy trades since creation: someone is buying
 const MAX_WAIT_SLOTS = 1400; // only enter within ~5 min of creation
 const TAKE_PROFIT_BPS = 2500n; // +25% vs entry fill price
 const STOP_LOSS_BPS = 1000n; // -10% vs entry fill price
